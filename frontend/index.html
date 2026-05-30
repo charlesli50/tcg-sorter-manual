@@ -1,0 +1,1464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>TCG Sorter</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: system-ui, sans-serif;
+    background: #0f0f0f;
+    color: #e0e0e0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  #setup-screen, #sort-screen {
+    flex: 1;
+    display: none;
+    overflow: auto;
+  }
+  #setup-screen.active, #sort-screen.active { display: flex; }
+
+  /* ── Setup ── */
+  #setup-screen {
+    justify-content: center;
+    align-items: flex-start;
+    padding: 40px 20px;
+  }
+  .setup-box {
+    width: 100%;
+    max-width: 720px;
+  }
+  .setup-box h1 { font-size: 1.4rem; margin-bottom: 24px; color: #fff; }
+  .setup-section { margin-bottom: 28px; }
+  .setup-section h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.1em; color: #888; margin-bottom: 12px; }
+
+  .pin-row {
+    display: grid;
+    grid-template-columns: 32px 1fr 1fr auto;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+
+  .extra-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .pin-key {
+    background: #222;
+    border-radius: 4px;
+    text-align: center;
+    font-weight: 700;
+    font-size: 0.9rem;
+    padding: 6px 0;
+    color: #ccc;
+  }
+  .setup-box input[type="text"], .setup-box input[type="number"],
+  .setup-box select {
+    background: #1a1a1a;
+    border: 1px solid #333;
+    color: #e0e0e0;
+    border-radius: 4px;
+    padding: 7px 10px;
+    font-size: 0.9rem;
+    width: 100%;
+  }
+  .setup-box input:focus, .setup-box select:focus { outline: none; border-color: #4a9eff; }
+
+  .set-search-wrap { position: relative; }
+  .set-dropdown {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0; right: 0;
+    background: #1e1e1e;
+    border: 1px solid #444;
+    border-radius: 4px;
+    max-height: 200px;
+    overflow-y: auto;
+    z-index: 100;
+    display: none;
+  }
+  .set-dropdown.open { display: block; }
+  .set-dropdown-item {
+    padding: 8px 12px;
+    cursor: pointer;
+    font-size: 0.85rem;
+  }
+  .set-dropdown-item:hover, .set-dropdown-item.focused { background: #2a3a4a; }
+
+  .btn-remove {
+    background: none;
+    border: 1px solid #333;
+    color: #888;
+    border-radius: 4px;
+    padding: 6px 10px;
+    cursor: pointer;
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+  .btn-remove:hover { color: #e05050; border-color: #e05050; }
+
+  .threshold-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .threshold-row label { font-size: 0.9rem; color: #ccc; white-space: nowrap; }
+  .threshold-row input { width: 100px; }
+
+  #btn-start {
+    background: #1a6fd4;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 12px 32px;
+    font-size: 1rem;
+    cursor: pointer;
+    margin-top: 8px;
+  }
+  #btn-start:hover { background: #1a5fb0; }
+  #btn-start:disabled { opacity: 0.5; cursor: default; }
+
+  .setup-note { font-size: 0.8rem; color: #666; margin-top: 8px; }
+
+  /* ── Settings modal ── */
+  #settings-modal {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.75);
+    display: none;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 40px 20px;
+    z-index: 600;
+    overflow-y: auto;
+  }
+  #settings-modal.open { display: flex; }
+  #settings-content {
+    background: #111;
+    border: 1px solid #2a2a2a;
+    border-radius: 10px;
+    width: 100%;
+    max-width: 720px;
+    padding: 28px;
+  }
+  .settings-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+  }
+  .settings-header h1 { font-size: 1.2rem; color: #fff; }
+  #btn-save-settings {
+    background: #1a6fd4;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 10px 28px;
+    font-size: 0.95rem;
+    cursor: pointer;
+  }
+  #btn-save-settings:hover { background: #1a5fb0; }
+  #btn-open-settings {
+    background: none;
+    border: 1px solid #333;
+    color: #888;
+    border-radius: 4px;
+    padding: 5px 12px;
+    font-size: 0.82rem;
+    cursor: pointer;
+  }
+  #btn-open-settings:hover { border-color: #666; color: #ccc; }
+
+  /* ── Sort screen ── */
+  #sort-screen {
+    flex-direction: row;
+    gap: 0;
+  }
+
+  #card-panel {
+    width: 320px;
+    min-width: 280px;
+    border-right: 1px solid #1e1e1e;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 20px;
+    gap: 14px;
+  }
+
+  #card-img-wrap {
+    width: 240px;
+    height: 335px;
+    border-radius: 10px;
+    overflow: hidden;
+    background: #1a1a1a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #card-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: none;
+  }
+  #card-img.loaded { display: block; }
+  #card-placeholder {
+    color: #333;
+    font-size: 0.85rem;
+    text-align: center;
+    padding: 20px;
+  }
+
+  #card-info { text-align: center; width: 100%; }
+  #card-name { font-size: 1.1rem; font-weight: 600; color: #fff; line-height: 1.3; }
+  #card-meta { font-size: 0.8rem; color: #888; margin-top: 4px; }
+  #card-rarity { display: inline-block; margin-top: 6px; font-size: 0.75rem; padding: 2px 8px; border-radius: 10px; font-weight: 600; }
+  #foil-badge {
+    display: none;
+    background: linear-gradient(135deg, #c0a060, #e8d080, #c0a060);
+    color: #000;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 10px;
+    margin-top: 6px;
+  }
+  #foil-badge.visible { display: inline-block; }
+
+  #ck-info { width: 100%; }
+  #ck-buybox {
+    background: #0d2b1a;
+    border: 1px solid #1a5c30;
+    border-radius: 8px;
+    padding: 12px 16px;
+    text-align: center;
+    display: none;
+  }
+  #ck-buybox.visible { display: block; }
+  #ck-buybox .ck-label { font-size: 0.75rem; color: #4caf80; text-transform: uppercase; letter-spacing: 0.08em; }
+  #ck-buybox .ck-price { font-size: 1.6rem; font-weight: 700; color: #6ee09a; }
+  #ck-nobuy { font-size: 0.78rem; color: #555; text-align: center; display: none; }
+  #ck-nobuy.visible { display: block; }
+
+  /* ── Right panel ── */
+  #input-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 24px 28px;
+    gap: 20px;
+    min-width: 0;
+  }
+
+  .panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  #session-title { font-size: 0.85rem; color: #555; }
+  #dashboard-link { color: #4a9eff; font-size: 0.85rem; text-decoration: none; }
+  #dashboard-link:hover { text-decoration: underline; }
+
+  /* State display */
+  #state-area { }
+  #state-label {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: #555;
+    margin-bottom: 8px;
+  }
+  #set-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+  .set-chip {
+    background: #1a1a1a;
+    border: 1px solid #2a2a2a;
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: border-color 0.1s;
+  }
+  .set-chip .chip-key { color: #555; font-size: 0.7rem; margin-right: 4px; }
+  .set-chip.active {
+    border-color: #4a9eff;
+    background: #0d1e33;
+    color: #6ab4ff;
+  }
+  .set-chip.token-active {
+    border-color: #c084fc;
+    background: #1a0d2a;
+    color: #d9a8ff;
+  }
+
+  #number-input-area { margin-bottom: 8px; }
+  #collector-display {
+    font-size: 2.5rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: #fff;
+    min-height: 50px;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  #collector-display .cursor {
+    display: inline-block;
+    width: 3px;
+    height: 2rem;
+    background: #4a9eff;
+    vertical-align: middle;
+    animation: blink 1s step-end infinite;
+    margin-left: 2px;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  #collector-display.token-mode { color: #d9a8ff; }
+  #collector-display.error { color: #e05050; animation: shake 0.3s ease; }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+
+  #hint-text { font-size: 0.8rem; color: #555; margin-top: 6px; min-height: 1.2em; }
+
+  /* Pile buttons */
+  #pile-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  #pile-row-1 { display: flex; }
+  #pile-row-2 { display: flex; gap: 10px; }
+  #pile-row-1 .pile-btn { flex: 1; }
+  .pile-btn {
+    flex: 1;
+    min-width: 100px;
+    padding: 16px 12px;
+    border: 2px solid #2a2a2a;
+    border-radius: 8px;
+    background: #141414;
+    color: #666;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: default;
+    text-align: center;
+    transition: all 0.1s;
+    user-select: none;
+  }
+  .pile-btn .btn-key { display: block; font-size: 1.5rem; margin-bottom: 4px; color: #444; }
+  .pile-btn.enabled {
+    cursor: pointer;
+    color: #ccc;
+    border-color: #3a3a3a;
+  }
+  .pile-btn.enabled:hover { border-color: #5a5a5a; background: #1e1e1e; }
+  #btn-default.enabled { border-color: #2a5a2a; color: #8ecf8e; }
+  #btn-default.enabled .btn-key { color: #5a9a5a; }
+  #btn-keep.enabled { border-color: #2a4a7a; color: #7aaade; }
+  #btn-keep.enabled .btn-key { color: #4a7aaa; }
+  #btn-sell.enabled { border-color: #5a3a1a; color: #d4934a; }
+  #btn-sell.enabled .btn-key { color: #8a5a2a; }
+  #btn-land.enabled { border-color: #2a4a2a; color: #7abf7a; }
+  #btn-land.enabled .btn-key { color: #4a8a4a; }
+
+  #pile-hint { font-size: 0.78rem; color: #666; margin-top: 8px; }
+
+  #undo-row { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+  #btn-undo {
+    background: none;
+    border: 1px solid #333;
+    color: #888;
+    border-radius: 4px;
+    padding: 6px 14px;
+    font-size: 0.82rem;
+    cursor: pointer;
+  }
+  #btn-undo:hover:not(:disabled) { border-color: #e05050; color: #e07070; }
+  #btn-undo:disabled { opacity: 0.3; cursor: default; }
+  #undo-label { font-size: 0.78rem; color: #555; }
+
+  /* Session stats */
+  #session-stats {
+    background: #111;
+    border: 1px solid #1e1e1e;
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin-top: auto;
+  }
+  #session-stats h3 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: #555; margin-bottom: 12px; }
+  .stat-row { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 6px; }
+  .stat-label { color: #666; }
+  .stat-value { color: #ccc; font-variant-numeric: tabular-nums; }
+  #stat-sell { color: #6ee09a; }
+
+  /* Loading overlay */
+  #loading {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.8);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 16px;
+    z-index: 1000;
+    color: #ccc;
+    font-size: 1rem;
+  }
+  #loading.active { display: flex; }
+  .spinner {
+    width: 36px; height: 36px;
+    border: 3px solid #333;
+    border-top-color: #4a9eff;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<!-- Settings modal -->
+<div id="settings-modal">
+  <div id="settings-content">
+    <div class="settings-header">
+      <h1>Session Settings</h1>
+      <button class="btn-remove" id="btn-close-settings">✕</button>
+    </div>
+    <div class="setup-section">
+      <h2>Pinned Sets (keys 1–9)</h2>
+      <div id="s-pin-rows"></div>
+      <button id="s-btn-add-pin" class="btn-remove" style="margin-top:4px">+ Add set</button>
+    </div>
+    <div class="setup-section">
+      <h2>Additional Set → Pile Mappings</h2>
+      <div id="s-extra-rows"></div>
+      <button id="s-btn-add-extra" class="btn-remove" style="margin-top:4px">+ Add set</button>
+    </div>
+    <div class="setup-section">
+      <h2>CK Sell Threshold</h2>
+      <div class="threshold-row">
+        <label>Minimum CK buy price $</label>
+        <input type="number" id="s-ck-threshold" value="0.50" min="0" step="0.01">
+      </div>
+    </div>
+    <div class="setup-section">
+      <button id="btn-save-settings">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- Loading overlay -->
+<div id="loading">
+  <div class="spinner"></div>
+  <span id="loading-msg">Starting session…</span>
+</div>
+
+<!-- ══ SETUP SCREEN ══ -->
+<div id="setup-screen">
+<div class="setup-box">
+  <h1>TCG Sorter — Session Setup</h1>
+
+  <div class="setup-section">
+    <h2>Pin Sets to Keys 1–9</h2>
+    <div id="pin-rows"></div>
+    <button id="btn-add-pin" class="btn-remove" style="margin-top:4px">+ Add set</button>
+    <p class="setup-note">Type to search. Each key maps to a physical box/pile.</p>
+  </div>
+
+  <div class="setup-section">
+    <h2>Additional Set → Pile Mappings <span style="font-weight:400;color:#555;text-transform:none;letter-spacing:0">(accessed via key 0)</span></h2>
+    <div id="extra-rows"></div>
+    <button id="btn-add-extra" class="btn-remove" style="margin-top:4px">+ Add set</button>
+    <p class="setup-note">Sets you'll enter manually (key 0). Pile name is remembered for the session.</p>
+  </div>
+
+  <div class="setup-section">
+    <h2>CK Sell Threshold</h2>
+    <div class="threshold-row">
+      <label>Minimum CK buy price $</label>
+      <input type="number" id="ck-threshold" value="0.50" min="0" step="0.01">
+    </div>
+  </div>
+
+  <div class="setup-section">
+    <button id="btn-start">Start Sorting</button>
+  </div>
+</div>
+</div>
+
+<!-- ══ SORT SCREEN ══ -->
+<div id="sort-screen">
+  <!-- Card display panel -->
+  <div id="card-panel">
+    <div id="card-img-wrap">
+      <img id="card-img" src="" alt="Card image">
+      <div id="card-placeholder">Card will appear here</div>
+    </div>
+    <div id="card-info">
+      <div id="card-name"></div>
+      <div id="card-meta"></div>
+      <div id="card-rarity"></div>
+      <div id="foil-badge">✦ FOIL</div>
+    </div>
+    <div id="ck-info">
+      <div id="ck-buybox">
+        <div class="ck-label">CK Buys</div>
+        <div class="ck-price" id="ck-price-val"></div>
+      </div>
+      <div id="ck-nobuy">Not on CK buylist</div>
+    </div>
+  </div>
+
+  <!-- Input panel -->
+  <div id="input-panel">
+    <div class="panel-header">
+      <span id="session-title">Session #—</span>
+      <div style="display:flex;gap:10px;align-items:center">
+        <button id="btn-open-settings">⚙ Settings</button>
+        <a href="/dashboard.html" id="dashboard-link">Dashboard →</a>
+      </div>
+    </div>
+
+    <div id="state-area">
+      <div id="state-label">Select set (1–9) or press 0 to type</div>
+      <div id="set-bar"></div>
+
+      <div id="number-input-area">
+        <div id="collector-display"><span class="cursor"></span></div>
+        <div id="hint-text">Press 1–9 to select a pinned set, or 0 to enter set code manually</div>
+      </div>
+
+      <div id="pile-buttons">
+        <div id="pile-row-1">
+          <div class="pile-btn" id="btn-default">
+            <span class="btn-key">Space</span>
+            <span id="btn-default-label">Default pile</span>
+          </div>
+        </div>
+        <div id="pile-row-2">
+          <div class="pile-btn" id="btn-keep">
+            <span class="btn-key">K</span>
+            <span id="btn-keep-label">Keep</span>
+          </div>
+          <div class="pile-btn" id="btn-sell">
+            <span class="btn-key">S</span>
+            Sell
+          </div>
+          <div class="pile-btn" id="btn-land">
+            <span class="btn-key">L</span>
+            Land
+          </div>
+        </div>
+      </div>
+      <div id="pile-hint"></div>
+
+      <div id="undo-row">
+        <button id="btn-undo" disabled>↩ Undo last card</button>
+        <span id="undo-label"></span>
+      </div>
+    </div>
+
+    <div id="session-stats">
+      <h3>Session Stats</h3>
+      <div class="stat-row"><span class="stat-label">Cards logged</span><span class="stat-value" id="stat-total">0</span></div>
+      <div class="stat-row"><span class="stat-label">Sell pile value</span><span class="stat-value" id="stat-sell">$0.00</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Hidden keyboard capture input -->
+<input id="kb-capture" style="position:fixed;opacity:0;pointer-events:none;left:-999px" autocomplete="off" spellcheck="false">
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+const State = {
+  SETUP: 'setup',
+  AWAITING_SET: 'awaiting_set',   // no set chosen yet
+  AWAITING_NUMBER: 'awaiting_number', // set chosen, typing collector number
+  CARD_FOUND: 'card_found',       // card displayed, awaiting F or pile key
+  MANUAL_SET: 'manual_set',       // pressing 0, typing set code
+};
+
+let state = State.SETUP;
+let sessionId = null;
+let pinnedSets = {};    // key (1-9) → set_code
+let pileMap = {};       // set_code → pile name
+let ckThreshold = 0.50;
+let activeSetKey = null;
+let isTokenMode = false;
+let collectorBuffer = '';
+let manualSetBuffer = '';
+let currentCard = null;
+let isFoil = false;
+let sellEnabled = false;
+let ws = null;
+let lastLogged = null;  // {id, card, foil} — for single-level undo
+
+// ── Setup screen ──────────────────────────────────────────────────────────
+let allSets = [];
+
+async function loadSets() {
+  const resp = await fetch('/api/sets');
+  allSets = await resp.json();
+}
+
+function addPinRow() {
+  const rows = document.getElementById('pin-rows');
+  if (rows.querySelectorAll('.pin-row').length >= 9) return;
+  const row = document.createElement('div');
+  row.className = 'pin-row';
+  row.innerHTML = `
+    <div class="pin-key"></div>
+    <div class="set-search-wrap">
+      <input type="text" class="set-search" placeholder="Search set…" autocomplete="off">
+      <div class="set-dropdown"></div>
+    </div>
+    <input type="text" class="pile-name" placeholder="Box / pile name">
+    <button class="btn-remove btn-remove-pin">✕</button>
+  `;
+  rows.appendChild(row);
+  wireSetSearch(row);
+  renumberPins();
+}
+
+function renumberPins() {
+  document.querySelectorAll('#pin-rows .pin-row').forEach((row, i) => {
+    const key = String(i + 1);
+    row.dataset.key = key;
+    row.querySelector('.pin-key').textContent = key;
+  });
+}
+
+function addExtraRow() {
+  const rows = document.getElementById('extra-rows');
+  const row = document.createElement('div');
+  row.className = 'extra-row';
+  row.innerHTML = `
+    <div class="set-search-wrap">
+      <input type="text" class="set-search" placeholder="Search set…" autocomplete="off">
+      <div class="set-dropdown"></div>
+    </div>
+    <input type="text" class="pile-name" placeholder="Box / pile name">
+    <button class="btn-remove btn-remove-extra">✕</button>
+  `;
+  rows.appendChild(row);
+  wireSetSearch(row);
+}
+
+function wireSetSearch(row) {
+  const input = row.querySelector('.set-search');
+  const dropdown = row.querySelector('.set-dropdown');
+  let focusedIdx = -1;
+
+  input.addEventListener('input', () => {
+    const q = input.value.toLowerCase();
+    const matches = allSets.filter(s =>
+      s.code.includes(q) || s.name.toLowerCase().includes(q)
+    ).slice(0, 30);
+    dropdown.innerHTML = '';
+    focusedIdx = -1;
+    if (!matches.length || !q) { dropdown.classList.remove('open'); return; }
+    matches.forEach((s, i) => {
+      const item = document.createElement('div');
+      item.className = 'set-dropdown-item';
+      item.textContent = `${s.code.toUpperCase()} — ${s.name}`;
+      item.dataset.code = s.code;
+      item.addEventListener('mousedown', e => {
+        e.preventDefault();
+        selectSet(row, s);
+      });
+      dropdown.appendChild(item);
+    });
+    dropdown.classList.add('open');
+  });
+
+  input.addEventListener('keydown', e => {
+    const items = dropdown.querySelectorAll('.set-dropdown-item');
+    if (e.key === 'ArrowDown') { focusedIdx = Math.min(focusedIdx + 1, items.length - 1); updateFocus(items); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { focusedIdx = Math.max(focusedIdx - 1, 0); updateFocus(items); e.preventDefault(); }
+    else if (e.key === 'Enter' && focusedIdx >= 0) {
+      const code = items[focusedIdx].dataset.code;
+      const set = allSets.find(s => s.code === code);
+      if (set) selectSet(row, set);
+      e.preventDefault();
+    } else if (e.key === 'Escape') { dropdown.classList.remove('open'); }
+  });
+
+  input.addEventListener('focus', () => input.select());
+  input.addEventListener('blur', () => { setTimeout(() => dropdown.classList.remove('open'), 150); });
+
+  function updateFocus(items) {
+    items.forEach((it, i) => it.classList.toggle('focused', i === focusedIdx));
+    if (focusedIdx >= 0) items[focusedIdx].scrollIntoView({ block: 'nearest' });
+  }
+}
+
+function selectSet(row, set) {
+  row.querySelector('.set-search').value = `${set.code.toUpperCase()} — ${set.name}`;
+  row.querySelector('.set-search').dataset.code = set.code;
+  row.querySelector('.set-dropdown').classList.remove('open');
+}
+
+document.getElementById('btn-add-pin').addEventListener('click', addPinRow);
+document.getElementById('btn-add-extra').addEventListener('click', addExtraRow);
+
+document.getElementById('pin-rows').addEventListener('click', e => {
+  if (!e.target.closest('.btn-remove-pin')) return;
+  e.target.closest('.pin-row').remove();
+  renumberPins();
+});
+
+document.getElementById('extra-rows').addEventListener('click', e => {
+  if (!e.target.closest('.btn-remove-extra')) return;
+  e.target.closest('.extra-row').remove();
+});
+
+document.getElementById('btn-start').addEventListener('click', startSession);
+
+async function startSession() {
+  const pinnedSetsLocal = {};
+  const pileMapLocal = {};
+
+  function rowSetCode(row) {
+    const input = row.querySelector('.set-search');
+    // Prefer the code set by selectSet; fall back to the first word typed
+    return input.dataset.code || input.value.trim().split(/[\s——]/)[0].toLowerCase() || null;
+  }
+
+  document.querySelectorAll('#pin-rows .pin-row').forEach(row => {
+    const key = row.dataset.key;
+    const code = rowSetCode(row);
+    const pile = row.querySelector('.pile-name').value.trim();
+    if (code) {
+      pinnedSetsLocal[key] = code;
+      pileMapLocal[code] = pile || `${code.toUpperCase()} Box`;
+    }
+  });
+  document.querySelectorAll('#extra-rows .extra-row').forEach(row => {
+    const code = rowSetCode(row);
+    const pile = row.querySelector('.pile-name').value.trim();
+    if (code) {
+      pileMapLocal[code] = pile || `${code.toUpperCase()} Box`;
+    }
+  });
+
+  ckThreshold = parseFloat(document.getElementById('ck-threshold').value) || 0.50;
+
+  const loading = document.getElementById('loading');
+  document.getElementById('loading-msg').textContent = 'Refreshing CK pricelist…';
+  loading.classList.add('active');
+
+  try {
+    const resp = await fetch('/api/session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pinned_sets: pinnedSetsLocal,
+        pile_map: pileMapLocal,
+        ck_threshold: ckThreshold,
+      }),
+    });
+    const data = await resp.json();
+    sessionId = data.session_id;
+    pinnedSets = pinnedSetsLocal;
+    pileMap = pileMapLocal;
+    saveSessionToStorage();
+    enterSortScreen();
+  } finally {
+    loading.classList.remove('active');
+  }
+}
+
+// ── Sort screen ────────────────────────────────────────────────────────────
+function enterSortScreen() {
+  document.getElementById('setup-screen').classList.remove('active');
+  document.getElementById('sort-screen').classList.add('active');
+  document.getElementById('session-title').textContent = `Session #${sessionId}`;
+
+  buildSetBar();
+  transitionTo(State.AWAITING_SET);
+  connectWs();
+  document.getElementById('kb-capture').focus();
+}
+
+function buildSetBar() {
+  const bar = document.getElementById('set-bar');
+  bar.innerHTML = '';
+  for (const [key, code] of Object.entries(pinnedSets)) {
+    const chip = document.createElement('div');
+    chip.className = 'set-chip';
+    chip.dataset.key = key;
+    chip.dataset.code = code;
+    const pile = pileMap[code.toLowerCase()] || `${code.toUpperCase()} Box`;
+    chip.innerHTML = `<span class="chip-key">${key}</span>${code.toUpperCase()} <span style="color:#555;font-size:0.7rem">→ ${pile}</span>`;
+    bar.appendChild(chip);
+  }
+}
+
+function updateSetChips() {
+  document.querySelectorAll('.set-chip').forEach(chip => {
+    const key = chip.dataset.key;
+    chip.classList.remove('active', 'token-active');
+    if (activeSetKey === key) {
+      chip.classList.add(isTokenMode ? 'token-active' : 'active');
+    }
+  });
+}
+
+function transitionTo(newState) {
+  state = newState;
+  updateUI();
+}
+
+function updateUI() {
+  const hint = document.getElementById('hint-text');
+  const display = document.getElementById('collector-display');
+  const stateLabel = document.getElementById('state-label');
+  const pileHint = document.getElementById('pile-hint');
+
+  // Reset pile buttons
+  ['btn-default', 'btn-keep', 'btn-sell', 'btn-land'].forEach(id => {
+    document.getElementById(id).classList.remove('enabled');
+  });
+  pileHint.textContent = '';
+
+  switch (state) {
+    case State.AWAITING_SET:
+      stateLabel.textContent = activeSetKey
+        ? `Set: ${pinnedSets[activeSetKey]?.toUpperCase()} — change with 1–9, or type number`
+        : 'Select set (1–9 or 0 to type)';
+      display.innerHTML = '<span class="cursor"></span>';
+      display.className = '';
+      if (activeSetKey && isTokenMode) display.className = 'token-mode';
+      hint.textContent = activeSetKey
+        ? 'Type collector number and press Enter (T = token mode)'
+        : 'Press 1–9 to select a pinned set, or 0 to enter set code';
+      break;
+
+    case State.AWAITING_NUMBER:
+      stateLabel.textContent = `Set: ${currentSetDisplay()} — type collector number`;
+      display.innerHTML = (collectorBuffer || '') + '<span class="cursor"></span>';
+      display.className = isTokenMode ? 'token-mode' : '';
+      hint.textContent = 'Type number + Enter · T = token mode · Backspace = clear · Escape = change set';
+      break;
+
+    case State.MANUAL_SET:
+      stateLabel.textContent = 'Type set code then Enter';
+      display.innerHTML = (manualSetBuffer || '') + '<span class="cursor"></span>';
+      display.className = '';
+      hint.textContent = 'Enter 2–4 character set code (e.g. MH3)';
+      break;
+
+    case State.CARD_FOUND:
+      if (activeSetKey) {
+        stateLabel.textContent = `Set: ${currentSetDisplay()} — assign to pile`;
+      }
+      display.innerHTML = '';
+      display.className = '';
+      hint.textContent = 'F = foil toggle · Space = default pile · K = keep · S = sell';
+      enablePileButtons();
+      if (isTokenMode) {
+        document.getElementById('btn-default-label').textContent = 'Token Box';
+        document.getElementById('btn-keep-label').textContent = 'Token Box';
+      } else {
+        const code = (pinnedSets[activeSetKey] || '').toLowerCase();
+        const defaultPileName = activeSetKey ? (pileMap[code] || `${code.toUpperCase()} Box`) : 'Default';
+        document.getElementById('btn-default-label').textContent = defaultPileName;
+        document.getElementById('btn-keep-label').textContent = 'Keep';
+      }
+      break;
+  }
+
+  updateSetChips();
+}
+
+function currentSetDisplay() {
+  if (!activeSetKey) return '?';
+  const code = isTokenMode ? 'T' + pinnedSets[activeSetKey] : pinnedSets[activeSetKey];
+  return code.toUpperCase();
+}
+
+function enablePileButtons() {
+  document.getElementById('btn-default').classList.add('enabled');
+  document.getElementById('btn-keep').classList.add('enabled');
+  document.getElementById('btn-land').classList.add('enabled');
+  if (sellEnabled) {
+    document.getElementById('btn-sell').classList.add('enabled');
+    const ckData = currentCard?.ck?.[isFoil ? 'foil' : 'nonfoil'];
+    document.getElementById('pile-hint').textContent = `CK buys at $${ckData?.buy_price?.toFixed(2)} — press S to assign to sell pile`;
+  }
+}
+
+// ── Keyboard handler ───────────────────────────────────────────────────────
+document.addEventListener('keydown', handleKey);
+document.getElementById('sort-screen').addEventListener('click', () => {
+  document.getElementById('kb-capture').focus();
+});
+
+function handleKey(e) {
+  if (state === State.SETUP) return;
+
+  const key = e.key;
+
+  // Global: refocus
+  if (key === 'Tab') { e.preventDefault(); document.getElementById('kb-capture').focus(); return; }
+
+  switch (state) {
+    case State.AWAITING_SET:
+      handleSetSelectKey(key, e);
+      break;
+    case State.AWAITING_NUMBER:
+      handleNumberKey(key, e);
+      break;
+    case State.CARD_FOUND:
+      handlePileKey(key, e);
+      break;
+    case State.MANUAL_SET:
+      handleManualSetKey(key, e);
+      break;
+  }
+}
+
+// AWAITING_SET: only set selection is active
+function handleSetSelectKey(key, e) {
+  if (/^[1-9]$/.test(key) && pinnedSets[key]) {
+    activeSetKey = key;
+    isTokenMode = false;
+    collectorBuffer = '';
+    transitionTo(State.AWAITING_NUMBER);
+    return;
+  }
+  if (key === '0') {
+    manualSetBuffer = '';
+    transitionTo(State.MANUAL_SET);
+    return;
+  }
+}
+
+// AWAITING_NUMBER: all digits go to buffer; Escape steps back one level
+function handleNumberKey(key, e) {
+  if (key === 'Escape') {
+    if (collectorBuffer.length > 0) {
+      collectorBuffer = '';
+      transitionTo(State.AWAITING_NUMBER);  // clear buffer, keep set
+    } else {
+      activeSetKey = null;
+      isTokenMode = false;
+      transitionTo(State.AWAITING_SET);     // clear set
+    }
+    return;
+  }
+  if ((key === 'u' || key === 'U') && collectorBuffer.length === 0) {
+    undoLast();
+    return;
+  }
+  if (key === 't' || key === 'T') {
+    isTokenMode = !isTokenMode;
+    collectorBuffer = '';
+    transitionTo(State.AWAITING_NUMBER);
+    return;
+  }
+  if (key === 'Backspace') {
+    collectorBuffer = collectorBuffer.slice(0, -1);
+    transitionTo(State.AWAITING_NUMBER);
+    return;
+  }
+  if (/^\d$/.test(key)) {
+    collectorBuffer += key;
+    transitionTo(State.AWAITING_NUMBER);
+    return;
+  }
+  if (key === 'Enter') {
+    if (collectorBuffer.length > 0) {
+      lookupCard();
+    }
+    return;
+  }
+}
+
+function handleManualSetKey(key, e) {
+  if (key === 'Escape') {
+    // If a set was already active before pressing 0, go back to number entry
+    if (activeSetKey && activeSetKey !== '0') {
+      transitionTo(State.AWAITING_NUMBER);
+    } else {
+      transitionTo(State.AWAITING_SET);
+    }
+    return;
+  }
+  if (key === 'Backspace') { manualSetBuffer = manualSetBuffer.slice(0, -1); updateUI(); return; }
+  if (key === 'Enter') {
+    if (manualSetBuffer.length >= 2) {
+      const code = manualSetBuffer.toUpperCase();
+      activeSetKey = '0';
+      pinnedSets['0'] = code;
+      // Only set a default pile if one wasn't already configured in setup
+      if (!pileMap[code.toLowerCase()]) {
+        pileMap[code.toLowerCase()] = code + ' Box';
+      }
+      isTokenMode = false;
+      collectorBuffer = '';
+      buildSetBar();
+      transitionTo(State.AWAITING_NUMBER);
+    }
+    return;
+  }
+  if (/^[a-zA-Z0-9]$/.test(key) && manualSetBuffer.length < 5) {
+    manualSetBuffer += key.toUpperCase();
+    updateUI();
+  }
+}
+
+function resetCardDisplay() {
+  currentCard = null;
+  isFoil = false;
+  sellEnabled = false;
+  document.getElementById('foil-badge').classList.remove('visible');
+  document.getElementById('card-name').textContent = '';
+  document.getElementById('card-meta').textContent = '';
+  document.getElementById('card-rarity').textContent = '';
+  document.getElementById('card-img').classList.remove('loaded');
+  document.getElementById('card-placeholder').textContent = 'Card will appear here';
+  document.getElementById('card-placeholder').style.display = '';
+  document.getElementById('ck-buybox').classList.remove('visible');
+  document.getElementById('ck-nobuy').classList.remove('visible');
+}
+
+function handlePileKey(key, e) {
+  if (key === 'Escape') {
+    resetCardDisplay();
+    collectorBuffer = '';
+    transitionTo(State.AWAITING_NUMBER);
+    document.getElementById('kb-capture').focus();
+    return;
+  }
+  if (key === 'f' || key === 'F') {
+    isFoil = !isFoil;
+    document.getElementById('foil-badge').classList.toggle('visible', isFoil);
+    updateCkDisplay(currentCard, isFoil);
+    return;
+  }
+  if (key === ' ' || key === 'Spacebar') {
+    e.preventDefault();
+    assignPile('sorted');
+    return;
+  }
+  if (key === 'k' || key === 'K') {
+    assignPile('keep');
+    return;
+  }
+  if ((key === 's' || key === 'S') && sellEnabled) {
+    assignPile('sell');
+    return;
+  }
+  if (key === 'l' || key === 'L') {
+    assignPile('land');
+    return;
+  }
+}
+
+// ── Card lookup ────────────────────────────────────────────────────────────
+async function lookupCard() {
+  const setCode = isTokenMode ? 't' + pinnedSets[activeSetKey] : pinnedSets[activeSetKey];
+  const num = collectorBuffer;
+  collectorBuffer = '';
+
+  try {
+    const url = `/api/card/${encodeURIComponent(setCode)}/${encodeURIComponent(num)}?session_id=${sessionId}`;
+    const resp = await fetch(url);
+    if (!resp.ok) {
+      flashError('Not found');
+      transitionTo(State.AWAITING_NUMBER);
+      return;
+    }
+    currentCard = await resp.json();
+    isFoil = false;
+    document.getElementById('foil-badge').classList.remove('visible');
+    displayCard(currentCard, false);
+    transitionTo(State.CARD_FOUND);
+  } catch {
+    flashError('Error');
+    transitionTo(State.AWAITING_NUMBER);
+  }
+}
+
+function displayCard(card, foil) {
+  document.getElementById('card-name').textContent = card.name;
+  document.getElementById('card-meta').textContent = `${card.set_code.toUpperCase()} #${card.collector_number} · ${card.set_name || ''}`;
+
+  const rarityEl = document.getElementById('card-rarity');
+  const rarityColors = { common: '#aaa', uncommon: '#88aacc', rare: '#ccaa44', mythic: '#cc6622', token: '#9980bb' };
+  const r = card.rarity || 'common';
+  rarityEl.textContent = r.charAt(0).toUpperCase() + r.slice(1);
+  rarityEl.style.background = rarityColors[r] || '#555';
+  rarityEl.style.color = '#000';
+
+  const img = document.getElementById('card-img');
+  const placeholder = document.getElementById('card-placeholder');
+  if (card.image_url) {
+    img.classList.remove('loaded');
+    placeholder.style.display = 'flex';
+    img.onload = () => { img.classList.add('loaded'); placeholder.style.display = 'none'; };
+    img.src = card.image_url;
+  } else {
+    img.classList.remove('loaded');
+    placeholder.textContent = card.name;
+  }
+
+  updateCkDisplay(card, foil);
+}
+
+function updateCkDisplay(card, foil) {
+  const ckData = card.ck?.[foil ? 'foil' : 'nonfoil'];
+  const buybox = document.getElementById('ck-buybox');
+  const nobuy = document.getElementById('ck-nobuy');
+
+  if (ckData?.is_buying) {
+    buybox.classList.add('visible');
+    nobuy.classList.remove('visible');
+    document.getElementById('ck-price-val').textContent = `$${ckData.buy_price.toFixed(2)}`;
+  } else {
+    buybox.classList.remove('visible');
+    nobuy.classList.add('visible');
+  }
+
+  sellEnabled = !!ckData?.is_buying;
+  // Refresh pile buttons if already in CARD_FOUND state
+  if (state === State.CARD_FOUND) {
+    ['btn-default', 'btn-keep', 'btn-sell'].forEach(id => {
+      document.getElementById(id).classList.remove('enabled');
+    });
+    enablePileButtons();
+  }
+}
+
+function flashError(msg) {
+  const display = document.getElementById('collector-display');
+  display.textContent = msg;
+  display.classList.add('error');
+  setTimeout(() => {
+    display.classList.remove('error');
+    display.innerHTML = '<span class="cursor"></span>';
+  }, 600);
+}
+
+// ── Pile assignment ────────────────────────────────────────────────────────
+async function assignPile(status) {
+  if (!currentCard || !sessionId) return;
+
+  let pile, effectiveStatus;
+  if (status === 'sell') {
+    pile = 'sell';
+    effectiveStatus = 'sell';
+  } else if (status === 'land') {
+    pile = 'land';
+    effectiveStatus = 'sorted';
+  } else if (isTokenMode) {
+    pile = 'Token Box';
+    effectiveStatus = 'sorted';
+  } else if (status === 'keep') {
+    pile = 'keep';
+    effectiveStatus = 'keep';
+  } else {
+    const code = (pinnedSets[activeSetKey] || '').toLowerCase();
+    pile = pileMap[code] || `${code.toUpperCase()} Box`;
+    effectiveStatus = 'sorted';
+  }
+
+  const resp = await fetch('/api/sort', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      session_id: sessionId,
+      scryfall_id: currentCard.scryfall_id,
+      name: currentCard.name,
+      set_code: currentCard.set_code,
+      collector_number: currentCard.collector_number,
+      is_foil: isFoil,
+      pile,
+      status: effectiveStatus,
+      ck_buy_price: effectiveStatus === 'sell' ? (currentCard.ck?.[isFoil ? 'foil' : 'nonfoil']?.buy_price ?? null) : null,
+    }),
+  });
+  const { id: loggedId } = await resp.json();
+  lastLogged = { id: loggedId, card: currentCard, foil: isFoil };
+  setUndoLabel(currentCard.name, isFoil);
+
+  resetCardDisplay();
+
+  // Stay on current set, ready for next number
+  transitionTo(State.AWAITING_NUMBER);
+  document.getElementById('kb-capture').focus();
+}
+
+// ── Undo ──────────────────────────────────────────────────────────────────
+function setUndoLabel(name, foil) {
+  document.getElementById('btn-undo').disabled = false;
+  document.getElementById('undo-label').textContent = `${name}${foil ? ' (Foil)' : ''}`;
+}
+
+function clearUndo() {
+  lastLogged = null;
+  document.getElementById('btn-undo').disabled = true;
+  document.getElementById('undo-label').textContent = '';
+}
+
+async function undoLast() {
+  if (!lastLogged) return;
+  const { id, card, foil } = lastLogged;
+  clearUndo();
+
+  await fetch(`/api/cards/${id}`, { method: 'DELETE' });
+
+  // Restore card to CARD_FOUND so user can reassign
+  currentCard = card;
+  isFoil = foil;
+  document.getElementById('foil-badge').classList.toggle('visible', foil);
+  displayCard(card, foil);
+  transitionTo(State.CARD_FOUND);
+  document.getElementById('kb-capture').focus();
+}
+
+document.getElementById('btn-undo').addEventListener('click', undoLast);
+
+// ── WebSocket ──────────────────────────────────────────────────────────────
+function connectWs() {
+  ws = new WebSocket(`ws://${location.host}/ws/session/${sessionId}`);
+  ws.onmessage = e => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === 'card_logged') {
+      document.getElementById('stat-total').textContent = msg.session_stats.total;
+      document.getElementById('stat-sell').textContent = `$${msg.session_stats.sell_value.toFixed(2)}`;
+    }
+  };
+  ws.onclose = () => setTimeout(connectWs, 2000);
+}
+
+// ── Settings modal ─────────────────────────────────────────────────────────
+function addSettingsPinRow() {
+  const rows = document.getElementById('s-pin-rows');
+  if (rows.querySelectorAll('.pin-row').length >= 9) return;
+  const row = document.createElement('div');
+  row.className = 'pin-row';
+  row.innerHTML = `
+    <div class="pin-key"></div>
+    <div class="set-search-wrap">
+      <input type="text" class="set-search" placeholder="Search set…" autocomplete="off">
+      <div class="set-dropdown"></div>
+    </div>
+    <input type="text" class="pile-name" placeholder="Box / pile name">
+    <button class="btn-remove btn-remove-spin">✕</button>
+  `;
+  rows.appendChild(row);
+  wireSetSearch(row);
+  renumberSettingsPins();
+}
+
+function renumberSettingsPins() {
+  document.querySelectorAll('#s-pin-rows .pin-row').forEach((row, i) => {
+    const key = String(i + 1);
+    row.dataset.key = key;
+    row.querySelector('.pin-key').textContent = key;
+  });
+}
+
+function addSettingsExtraRow() {
+  const rows = document.getElementById('s-extra-rows');
+  const row = document.createElement('div');
+  row.className = 'extra-row';
+  row.innerHTML = `
+    <div class="set-search-wrap">
+      <input type="text" class="set-search" placeholder="Search set…" autocomplete="off">
+      <div class="set-dropdown"></div>
+    </div>
+    <input type="text" class="pile-name" placeholder="Box / pile name">
+    <button class="btn-remove btn-remove-sextra">✕</button>
+  `;
+  rows.appendChild(row);
+  wireSetSearch(row);
+}
+
+document.getElementById('s-btn-add-pin').addEventListener('click', addSettingsPinRow);
+document.getElementById('s-btn-add-extra').addEventListener('click', addSettingsExtraRow);
+document.getElementById('s-pin-rows').addEventListener('click', e => {
+  if (!e.target.closest('.btn-remove-spin')) return;
+  e.target.closest('.pin-row').remove();
+  renumberSettingsPins();
+});
+document.getElementById('s-extra-rows').addEventListener('click', e => {
+  if (!e.target.closest('.btn-remove-sextra')) return;
+  e.target.closest('.extra-row').remove();
+});
+document.getElementById('btn-close-settings').addEventListener('click', closeSettings);
+document.getElementById('btn-open-settings').addEventListener('click', openSettings);
+document.getElementById('btn-save-settings').addEventListener('click', saveSettings);
+document.getElementById('settings-modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('settings-modal')) closeSettings();
+});
+
+function openSettings() {
+  const sPinRows = document.getElementById('s-pin-rows');
+  sPinRows.innerHTML = '';
+  const keys = Object.keys(pinnedSets).filter(k => k !== '0').sort();
+  for (const key of keys) {
+    const code = pinnedSets[key];
+    addSettingsPinRow();
+    const rows = sPinRows.querySelectorAll('.pin-row');
+    const row = rows[rows.length - 1];
+    const setObj = allSets.find(s => s.code.toLowerCase() === code.toLowerCase());
+    if (setObj) selectSet(row, setObj);
+    else { row.querySelector('.set-search').value = code.toUpperCase(); row.querySelector('.set-search').dataset.code = code.toLowerCase(); }
+    row.querySelector('.pile-name').value = pileMap[code.toLowerCase()] || '';
+  }
+
+  const sExtraRows = document.getElementById('s-extra-rows');
+  sExtraRows.innerHTML = '';
+  const pinnedCodes = new Set(Object.values(pinnedSets).map(c => c.toLowerCase()));
+  for (const [code, pile] of Object.entries(pileMap)) {
+    if (pinnedCodes.has(code.toLowerCase())) continue;
+    addSettingsExtraRow();
+    const rows = sExtraRows.querySelectorAll('.extra-row');
+    const row = rows[rows.length - 1];
+    const setObj = allSets.find(s => s.code.toLowerCase() === code.toLowerCase());
+    if (setObj) selectSet(row, setObj);
+    else { row.querySelector('.set-search').value = code.toUpperCase(); row.querySelector('.set-search').dataset.code = code.toLowerCase(); }
+    row.querySelector('.pile-name').value = pile;
+  }
+
+  document.getElementById('s-ck-threshold').value = ckThreshold;
+  document.getElementById('settings-modal').classList.add('open');
+}
+
+function closeSettings() {
+  document.getElementById('settings-modal').classList.remove('open');
+  document.getElementById('kb-capture').focus();
+}
+
+async function saveSettings() {
+  const newPinnedSets = {};
+  const newPileMap = {};
+
+  document.querySelectorAll('#s-pin-rows .pin-row').forEach(row => {
+    const key = row.dataset.key;
+    const code = rowSetCode(row);
+    const pile = row.querySelector('.pile-name').value.trim();
+    if (code) {
+      newPinnedSets[key] = code;
+      newPileMap[code] = pile || `${code.toUpperCase()} Box`;
+    }
+  });
+  document.querySelectorAll('#s-extra-rows .extra-row').forEach(row => {
+    const code = rowSetCode(row);
+    const pile = row.querySelector('.pile-name').value.trim();
+    if (code) newPileMap[code] = pile || `${code.toUpperCase()} Box`;
+  });
+
+  const newThreshold = parseFloat(document.getElementById('s-ck-threshold').value) || 0.50;
+  pinnedSets = newPinnedSets;
+  pileMap = newPileMap;
+  ckThreshold = newThreshold;
+
+  await fetch(`/api/session/${sessionId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pinned_sets: newPinnedSets, pile_map: newPileMap, ck_threshold: newThreshold }),
+  });
+
+  saveSessionToStorage();
+  buildSetBar();
+  updateUI();
+  closeSettings();
+}
+
+function saveSessionToStorage() {
+  sessionStorage.setItem('active_session', JSON.stringify({ sessionId, pinnedSets, pileMap, ckThreshold }));
+}
+
+// ── Init ───────────────────────────────────────────────────────────────────
+(async () => {
+  await loadSets();
+
+  // Resume existing session without going through setup
+  const stored = sessionStorage.getItem('active_session');
+  if (stored) {
+    try {
+      const s = JSON.parse(stored);
+      if (s.sessionId) {
+        sessionId = s.sessionId;
+        pinnedSets = s.pinnedSets || {};
+        pileMap = s.pileMap || {};
+        ckThreshold = s.ckThreshold ?? 0.50;
+        enterSortScreen();
+        return;
+      }
+    } catch {}
+  }
+
+  const last = await fetch('/api/last-session-config').then(r => r.json());
+
+  const pinnedSetsLast = last.pinned_sets || {};
+  const pileMapLast = last.pile_map || {};
+
+  // Pre-fill pinned sets from last session, sorted by key
+  const keys = Object.keys(pinnedSetsLast).sort();
+  if (keys.length > 0) {
+    for (const key of keys) {
+      const code = pinnedSetsLast[key];
+      addPinRow();
+      const rows = document.querySelectorAll('#pin-rows .pin-row');
+      const row = rows[rows.length - 1];
+      const setObj = allSets.find(s => s.code.toLowerCase() === code.toLowerCase());
+      if (setObj) {
+        selectSet(row, setObj);
+      } else {
+        row.querySelector('.set-search').value = code.toUpperCase();
+        row.querySelector('.set-search').dataset.code = code;
+      }
+      const pile = pileMapLast[code.toLowerCase()] || pileMapLast[code.toUpperCase()] || '';
+      row.querySelector('.pile-name').value = pile;
+    }
+  } else {
+    addPinRow();
+  }
+
+  // Pre-fill extra (unpinned) set→pile mappings
+  for (const [code, pile] of Object.entries(pileMapLast)) {
+    const isPinned = Object.values(pinnedSetsLast).some(c => c.toLowerCase() === code.toLowerCase());
+    if (!isPinned) {
+      addExtraRow();
+      const rows = document.querySelectorAll('#extra-rows .extra-row');
+      const row = rows[rows.length - 1];
+      const setObj = allSets.find(s => s.code.toLowerCase() === code.toLowerCase());
+      if (setObj) {
+        selectSet(row, setObj);
+      } else {
+        row.querySelector('.set-search').value = code.toUpperCase();
+        row.querySelector('.set-search').dataset.code = code;
+      }
+      row.querySelector('.pile-name').value = pile;
+    }
+  }
+
+  if (last.ck_threshold != null) {
+    document.getElementById('ck-threshold').value = last.ck_threshold;
+  }
+
+  document.getElementById('setup-screen').classList.add('active');
+})();
+</script>
+</body>
+</html>

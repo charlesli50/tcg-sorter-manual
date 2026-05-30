@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>TCG Sorter — Dashboard</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, sans-serif;
+    background: #0f0f0f;
+    color: #e0e0e0;
+    min-height: 100vh;
+  }
+
+  header {
+    background: #111;
+    border-bottom: 1px solid #1e1e1e;
+    padding: 14px 28px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+  header h1 { font-size: 1rem; font-weight: 600; color: #fff; flex: 1; }
+  header a { color: #4a9eff; font-size: 0.85rem; text-decoration: none; }
+  header a:hover { text-decoration: underline; }
+  header button {
+    background: none;
+    border: 1px solid #333;
+    color: #888;
+    border-radius: 4px;
+    padding: 5px 12px;
+    font-size: 0.82rem;
+    cursor: pointer;
+  }
+  header button:hover { border-color: #666; color: #ccc; }
+
+  /* Settings modal */
+  .setup-section { margin-bottom: 28px; }
+  .setup-section h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.1em; color: #888; margin-bottom: 12px; }
+  .setup-box input[type="text"], .setup-box input[type="number"] {
+    background: #1a1a1a; border: 1px solid #333; color: #e0e0e0;
+    border-radius: 4px; padding: 7px 10px; font-size: 0.9rem; width: 100%;
+  }
+  .setup-box input:focus { outline: none; border-color: #4a9eff; }
+  .pin-row { display: grid; grid-template-columns: 32px 1fr 1fr auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .extra-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .pin-key { background: #222; border-radius: 4px; text-align: center; font-weight: 700; font-size: 0.9rem; padding: 6px 0; color: #ccc; }
+  .btn-remove { background: none; border: 1px solid #333; color: #888; border-radius: 4px; padding: 6px 10px; cursor: pointer; font-size: 0.8rem; white-space: nowrap; }
+  .btn-remove:hover { color: #e05050; border-color: #e05050; }
+  .set-search-wrap { position: relative; }
+  .set-dropdown { position: absolute; top: calc(100% + 4px); left: 0; right: 0; background: #1e1e1e; border: 1px solid #444; border-radius: 4px; max-height: 200px; overflow-y: auto; z-index: 700; display: none; }
+  .set-dropdown.open { display: block; }
+  .set-dropdown-item { padding: 8px 12px; cursor: pointer; font-size: 0.85rem; }
+  .set-dropdown-item:hover, .set-dropdown-item.focused { background: #2a3a4a; }
+  .threshold-row { display: flex; align-items: center; gap: 10px; }
+  .threshold-row label { font-size: 0.9rem; color: #ccc; white-space: nowrap; }
+  .threshold-row input[type="number"] { width: 100px !important; }
+  #settings-modal {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.75);
+    display: none;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 40px 20px;
+    z-index: 600;
+    overflow-y: auto;
+  }
+  #settings-modal.open { display: flex; }
+  #settings-content {
+    background: #111; border: 1px solid #2a2a2a; border-radius: 10px;
+    width: 100%; max-width: 720px; padding: 28px;
+  }
+  .settings-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+  .settings-header h1 { font-size: 1.2rem; color: #fff; }
+  #btn-save-settings { background: #1a6fd4; color: #fff; border: none; border-radius: 6px; padding: 10px 28px; font-size: 0.95rem; cursor: pointer; }
+  #btn-save-settings:hover { background: #1a5fb0; }
+
+  #stats-bar {
+    background: #111;
+    border-bottom: 1px solid #1a1a1a;
+    padding: 14px 28px;
+    display: flex;
+    gap: 32px;
+    flex-wrap: wrap;
+  }
+  .stat-block { }
+  .stat-block .label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: #555; }
+  .stat-block .value { font-size: 1.3rem; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; }
+  .stat-block .value.green { color: #6ee09a; }
+
+  main { padding: 24px 28px; }
+
+  #filter-row {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+    align-items: flex-end;
+  }
+  .filter-group { display: flex; flex-direction: column; gap: 4px; }
+  .filter-group label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: #555; }
+  .filter-group input, .filter-group select {
+    background: #1a1a1a;
+    border: 1px solid #2a2a2a;
+    color: #e0e0e0;
+    border-radius: 4px;
+    padding: 7px 10px;
+    font-size: 0.85rem;
+    min-width: 160px;
+  }
+  .filter-group input:focus, .filter-group select:focus { outline: none; border-color: #4a9eff; }
+
+  #btn-export {
+    background: #1a5c30;
+    border: none;
+    color: #6ee09a;
+    border-radius: 4px;
+    padding: 8px 16px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    align-self: flex-end;
+    margin-left: auto;
+  }
+  #btn-export:hover { background: #1e6e3a; }
+
+  #result-count { font-size: 0.8rem; color: #555; margin-bottom: 10px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  th {
+    text-align: left;
+    padding: 8px 12px;
+    color: #555;
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    border-bottom: 1px solid #1e1e1e;
+    font-weight: 500;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  th:hover { color: #999; }
+  th.sort-asc::after { content: ' ↑'; color: #4a9eff; }
+  th.sort-desc::after { content: ' ↓'; color: #4a9eff; }
+  th.sort-asc, th.sort-desc { color: #bbb; }
+  td { padding: 9px 12px; border-bottom: 1px solid #151515; vertical-align: middle; }
+  tr:hover td { background: #111; }
+  .td-name { font-weight: 500; color: #ddd; }
+  .td-set { color: #888; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+  .td-count { color: #aaa; font-size: 0.85rem; font-variant-numeric: tabular-nums; text-align: right; }
+  .td-foil { color: #c8a840; font-size: 0.75rem; }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+  .badge-keep { background: #0d1e33; color: #6ab4ff; }
+  .badge-sell { background: #2a1a08; color: #d4934a; }
+  .badge-sorted { background: #111; color: #666; border: 1px solid #222; }
+  .td-ck { color: #6ee09a; font-variant-numeric: tabular-nums; }
+  .td-ck.empty { color: #333; }
+  .td-ck-total { color: #4aaa77; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+  .td-ck-total.empty { color: #333; }
+  .td-pile { color: #888; font-size: 0.8rem; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  #empty-state { text-align: center; padding: 60px 20px; color: #444; font-size: 0.9rem; }
+
+  #per-set-list, #per-pile-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  .mini-badge {
+    background: #1a1a1a;
+    border: 1px solid #2a2a2a;
+    border-radius: 4px;
+    padding: 4px 10px;
+    font-size: 0.78rem;
+    color: #999;
+    cursor: pointer;
+  }
+  .mini-badge:hover { border-color: #4a9eff; color: #6ab4ff; }
+  .mini-badge span { color: #555; margin-left: 4px; }
+
+  #breakdown { margin-top: 32px; }
+  #breakdown h2 { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.08em; color: #555; margin-bottom: 12px; }
+  .breakdown-cols { display: flex; gap: 40px; flex-wrap: wrap; }
+  .breakdown-col h3 { font-size: 0.7rem; color: #444; text-transform: uppercase; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+
+<!-- Settings modal -->
+<div id="settings-modal">
+  <div id="settings-content" class="setup-box">
+    <div class="settings-header">
+      <h1>Session Settings</h1>
+      <button class="btn-remove" id="btn-close-settings">✕</button>
+    </div>
+    <div class="setup-section">
+      <h2>Pinned Sets (keys 1–9)</h2>
+      <div id="s-pin-rows"></div>
+      <button id="s-btn-add-pin" class="btn-remove" style="margin-top:4px">+ Add set</button>
+    </div>
+    <div class="setup-section">
+      <h2>Additional Set → Pile Mappings</h2>
+      <div id="s-extra-rows"></div>
+      <button id="s-btn-add-extra" class="btn-remove" style="margin-top:4px">+ Add set</button>
+    </div>
+    <div class="setup-section">
+      <h2>CK Sell Threshold</h2>
+      <div class="threshold-row">
+        <label>Minimum CK buy price $</label>
+        <input type="number" id="s-ck-threshold" value="0.50" min="0" step="0.01">
+      </div>
+    </div>
+    <div class="setup-section">
+      <button id="btn-save-settings">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<header>
+  <h1>TCG Sorter — Dashboard</h1>
+  <button id="btn-open-settings">⚙ Settings</button>
+  <a href="/">← Back to Sorting</a>
+</header>
+
+<div id="stats-bar">
+  <div class="stat-block">
+    <div class="label">Total Cards</div>
+    <div class="value" id="s-total">—</div>
+  </div>
+  <div class="stat-block">
+    <div class="label">Sell Pile Value</div>
+    <div class="value green" id="s-sell">—</div>
+  </div>
+  <div class="stat-block">
+    <div class="label">Sets</div>
+    <div class="value" id="s-sets">—</div>
+  </div>
+  <div class="stat-block">
+    <div class="label">Piles</div>
+    <div class="value" id="s-piles">—</div>
+  </div>
+</div>
+
+<main>
+  <div id="filter-row">
+    <div class="filter-group">
+      <label>Card Name</label>
+      <input type="text" id="f-name" placeholder="Search name…">
+    </div>
+    <div class="filter-group">
+      <label>Set Code</label>
+      <input type="text" id="f-set" placeholder="e.g. MH3">
+    </div>
+    <div class="filter-group">
+      <label>Pile</label>
+      <input type="text" id="f-pile" placeholder="Box name">
+    </div>
+    <div class="filter-group">
+      <label>Status</label>
+      <select id="f-status">
+        <option value="">All</option>
+        <option value="sorted">Sorted</option>
+        <option value="keep">Keep</option>
+        <option value="sell">Sell</option>
+      </select>
+    </div>
+    <button id="btn-export">Export Sell List (CSV)</button>
+  </div>
+
+  <div id="result-count"></div>
+
+  <table id="card-table">
+    <thead>
+      <tr>
+        <th data-col="name">Name</th>
+        <th data-col="set_code">Set</th>
+        <th data-col="count" style="text-align:right">#</th>
+        <th data-col="is_foil">Foil</th>
+        <th data-col="status">Status</th>
+        <th data-col="pile">Pile</th>
+        <th data-col="ck_buy_price">Buy Price</th>
+        <th data-col="ck_total">Total</th>
+        <th data-col="last_logged">Logged</th>
+      </tr>
+    </thead>
+    <tbody id="card-tbody"></tbody>
+  </table>
+  <div id="empty-state" style="display:none">No cards match your filters.</div>
+
+  <div id="breakdown">
+    <h2>Breakdown</h2>
+    <div class="breakdown-cols">
+      <div class="breakdown-col">
+        <h3>By Set</h3>
+        <div id="per-set-list"></div>
+      </div>
+      <div class="breakdown-col">
+        <h3>By Pile</h3>
+        <div id="per-pile-list"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+let debounceTimer = null;
+let sortCol = 'name';
+let sortDir = 'asc';
+let cachedRows = [];
+
+function debounce(fn, ms) {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(fn, ms);
+}
+
+async function loadStats() {
+  const data = await fetch('/api/stats').then(r => r.json());
+  document.getElementById('s-total').textContent = data.total.toLocaleString();
+  document.getElementById('s-sell').textContent = `$${data.sell_value.toFixed(2)}`;
+  document.getElementById('s-sets').textContent = data.per_set.length;
+  document.getElementById('s-piles').textContent = data.per_pile.length;
+
+  const setList = document.getElementById('per-set-list');
+  setList.innerHTML = '';
+  data.per_set.forEach(s => {
+    const badge = document.createElement('div');
+    badge.className = 'mini-badge';
+    badge.innerHTML = `${s.set_code.toUpperCase()}<span>${s.count}</span>`;
+    badge.addEventListener('click', () => {
+      document.getElementById('f-set').value = s.set_code;
+      loadCards();
+    });
+    setList.appendChild(badge);
+  });
+
+  const pileList = document.getElementById('per-pile-list');
+  pileList.innerHTML = '';
+  data.per_pile.forEach(p => {
+    const badge = document.createElement('div');
+    badge.className = 'mini-badge';
+    badge.innerHTML = `${p.pile}<span>${p.count}</span>`;
+    badge.addEventListener('click', () => {
+      document.getElementById('f-pile').value = p.pile;
+      loadCards();
+    });
+    pileList.appendChild(badge);
+  });
+}
+
+async function loadCards() {
+  const params = new URLSearchParams();
+  const name = document.getElementById('f-name').value.trim();
+  const set = document.getElementById('f-set').value.trim();
+  const pile = document.getElementById('f-pile').value.trim();
+  const status = document.getElementById('f-status').value;
+  if (name) params.set('name', name);
+  if (set) params.set('set_code', set);
+  if (pile) params.set('pile', pile);
+  if (status) params.set('status', status);
+
+  cachedRows = await fetch(`/api/cards?${params}`).then(r => r.json());
+  renderTable();
+}
+
+function sortValue(r, col) {
+  if (col === 'ck_total') return (r.ck_buy_price || 0) * (r.count || 1);
+  if (col === 'is_foil') return r.is_foil ? 1 : 0;
+  if (col === 'count') return r.count || 0;
+  if (col === 'ck_buy_price') return r.ck_buy_price || 0;
+  return (r[col] ?? '');
+}
+
+function renderTable() {
+  const rows = [...cachedRows].sort((a, b) => {
+    const av = sortValue(a, sortCol);
+    const bv = sortValue(b, sortCol);
+    let cmp = typeof av === 'string' ? av.localeCompare(bv) : (av - bv);
+    return sortDir === 'asc' ? cmp : -cmp;
+  });
+
+  const totalCards = rows.reduce((s, r) => s + (r.count || 1), 0);
+  const uniqueLines = rows.length;
+  document.getElementById('result-count').textContent =
+    `${uniqueLines} line${uniqueLines !== 1 ? 's' : ''} · ${totalCards} card${totalCards !== 1 ? 's' : ''}`;
+
+  // Update sort indicators on headers
+  document.querySelectorAll('#card-table th').forEach(th => {
+    th.classList.remove('sort-asc', 'sort-desc');
+    if (th.dataset.col === sortCol) th.classList.add(sortDir === 'asc' ? 'sort-asc' : 'sort-desc');
+  });
+
+  const tbody = document.getElementById('card-tbody');
+  const empty = document.getElementById('empty-state');
+
+  if (!rows.length) {
+    tbody.innerHTML = '';
+    empty.style.display = '';
+    return;
+  }
+  empty.style.display = 'none';
+
+  tbody.innerHTML = rows.map(r => {
+    const price = r.ck_buy_price;
+    const count = r.count || 1;
+    const total = price ? price * count : null;
+    const priceCell = price
+      ? `<td class="td-ck">$${price.toFixed(2)}</td>`
+      : `<td class="td-ck empty">—</td>`;
+    const totalCell = total
+      ? `<td class="td-ck-total">$${price.toFixed(2)} × ${count} = $${total.toFixed(2)}</td>`
+      : `<td class="td-ck-total empty">—</td>`;
+    return `
+    <tr>
+      <td class="td-name">${esc(r.name)}</td>
+      <td class="td-set">${esc(r.set_code.toUpperCase())}</td>
+      <td class="td-count">${count}</td>
+      <td class="td-foil">${r.is_foil ? '✦ Foil' : ''}</td>
+      <td><span class="badge badge-${r.status}">${r.status}</span></td>
+      <td class="td-pile" title="${esc(r.pile)}">${esc(r.pile)}</td>
+      ${priceCell}
+      ${totalCell}
+      <td class="td-set">${r.last_logged ? r.last_logged.slice(0, 16).replace('T', ' ') : ''}</td>
+    </tr>`;
+  }).join('');
+}
+
+document.getElementById('card-table').addEventListener('click', e => {
+  const th = e.target.closest('th[data-col]');
+  if (!th) return;
+  const col = th.dataset.col;
+  if (sortCol === col) {
+    sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+  } else {
+    sortCol = col;
+    sortDir = 'asc';
+  }
+  renderTable();
+});
+
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+document.getElementById('f-name').addEventListener('input', () => debounce(loadCards, 250));
+document.getElementById('f-set').addEventListener('input', () => debounce(loadCards, 250));
+document.getElementById('f-pile').addEventListener('input', () => debounce(loadCards, 250));
+document.getElementById('f-status').addEventListener('change', loadCards);
+
+document.getElementById('btn-export').addEventListener('click', () => {
+  window.location.href = '/api/export/sell-csv';
+});
+
+loadStats();
+loadCards();
+
+// ── Settings modal ─────────────────────────────────────────────────────────
+let allSets = [];
+let currentSessionId = null;
+let setsReady = null;
+
+async function initSettings() {
+  const resp = await fetch('/api/sets');
+  allSets = await resp.json();
+}
+
+setsReady = initSettings();
+
+function wireSetSearch(row) {
+  const input = row.querySelector('.set-search');
+  const dropdown = row.querySelector('.set-dropdown');
+  let focusedIdx = -1;
+
+  input.addEventListener('input', () => {
+    const q = input.value.toLowerCase();
+    const matches = allSets.filter(s => s.code.includes(q) || s.name.toLowerCase().includes(q)).slice(0, 30);
+    dropdown.innerHTML = '';
+    focusedIdx = -1;
+    if (!matches.length || !q) { dropdown.classList.remove('open'); return; }
+    matches.forEach(s => {
+      const item = document.createElement('div');
+      item.className = 'set-dropdown-item';
+      item.textContent = `${s.code.toUpperCase()} — ${s.name}`;
+      item.dataset.code = s.code;
+      item.addEventListener('mousedown', e => { e.preventDefault(); selectSet(row, s); });
+      dropdown.appendChild(item);
+    });
+    dropdown.classList.add('open');
+  });
+
+  input.addEventListener('keydown', e => {
+    const items = dropdown.querySelectorAll('.set-dropdown-item');
+    if (e.key === 'ArrowDown') { focusedIdx = Math.min(focusedIdx + 1, items.length - 1); updateFocus(items); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { focusedIdx = Math.max(focusedIdx - 1, 0); updateFocus(items); e.preventDefault(); }
+    else if (e.key === 'Enter' && focusedIdx >= 0) {
+      const set = allSets.find(s => s.code === items[focusedIdx].dataset.code);
+      if (set) selectSet(row, set);
+      e.preventDefault();
+    } else if (e.key === 'Escape') { dropdown.classList.remove('open'); }
+  });
+
+  input.addEventListener('focus', () => input.select());
+  input.addEventListener('blur', () => setTimeout(() => dropdown.classList.remove('open'), 150));
+
+  function updateFocus(items) {
+    items.forEach((it, i) => it.classList.toggle('focused', i === focusedIdx));
+    if (focusedIdx >= 0) items[focusedIdx].scrollIntoView({ block: 'nearest' });
+  }
+}
+
+function selectSet(row, set) {
+  row.querySelector('.set-search').value = `${set.code.toUpperCase()} — ${set.name}`;
+  row.querySelector('.set-search').dataset.code = set.code;
+  row.querySelector('.set-dropdown').classList.remove('open');
+}
+
+function rowSetCode(row) {
+  const input = row.querySelector('.set-search');
+  return input.dataset.code || input.value.trim().split(/[\s——]/)[0].toLowerCase() || null;
+}
+
+function addSettingsPinRow() {
+  const rows = document.getElementById('s-pin-rows');
+  if (rows.querySelectorAll('.pin-row').length >= 9) return;
+  const row = document.createElement('div');
+  row.className = 'pin-row';
+  row.innerHTML = `
+    <div class="pin-key"></div>
+    <div class="set-search-wrap">
+      <input type="text" class="set-search" placeholder="Search set…" autocomplete="off">
+      <div class="set-dropdown"></div>
+    </div>
+    <input type="text" class="pile-name" placeholder="Box / pile name">
+    <button class="btn-remove btn-remove-spin">✕</button>
+  `;
+  rows.appendChild(row);
+  wireSetSearch(row);
+  renumberSettingsPins();
+}
+
+function renumberSettingsPins() {
+  document.querySelectorAll('#s-pin-rows .pin-row').forEach((row, i) => {
+    const key = String(i + 1);
+    row.dataset.key = key;
+    row.querySelector('.pin-key').textContent = key;
+  });
+}
+
+function addSettingsExtraRow() {
+  const rows = document.getElementById('s-extra-rows');
+  const row = document.createElement('div');
+  row.className = 'extra-row';
+  row.innerHTML = `
+    <div class="set-search-wrap">
+      <input type="text" class="set-search" placeholder="Search set…" autocomplete="off">
+      <div class="set-dropdown"></div>
+    </div>
+    <input type="text" class="pile-name" placeholder="Box / pile name">
+    <button class="btn-remove btn-remove-sextra">✕</button>
+  `;
+  rows.appendChild(row);
+  wireSetSearch(row);
+}
+
+document.getElementById('s-btn-add-pin').addEventListener('click', addSettingsPinRow);
+document.getElementById('s-btn-add-extra').addEventListener('click', addSettingsExtraRow);
+document.getElementById('s-pin-rows').addEventListener('click', e => {
+  if (!e.target.closest('.btn-remove-spin')) return;
+  e.target.closest('.pin-row').remove();
+  renumberSettingsPins();
+});
+document.getElementById('s-extra-rows').addEventListener('click', e => {
+  if (!e.target.closest('.btn-remove-sextra')) return;
+  e.target.closest('.extra-row').remove();
+});
+document.getElementById('btn-close-settings').addEventListener('click', closeSettings);
+document.getElementById('btn-open-settings').addEventListener('click', openSettings);
+document.getElementById('btn-save-settings').addEventListener('click', saveSettings);
+document.getElementById('settings-modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('settings-modal')) closeSettings();
+});
+
+async function openSettings() {
+  await setsReady;
+  const cfg = await fetch('/api/last-session-config').then(r => r.json());
+  currentSessionId = cfg.session_id;
+  const pinnedSets = cfg.pinned_sets || {};
+  const pileMap = cfg.pile_map || {};
+
+  const sPinRows = document.getElementById('s-pin-rows');
+  sPinRows.innerHTML = '';
+  for (const key of Object.keys(pinnedSets).sort()) {
+    const code = pinnedSets[key];
+    addSettingsPinRow();
+    const row = sPinRows.querySelectorAll('.pin-row');
+    const r = row[row.length - 1];
+    const setObj = allSets.find(s => s.code.toLowerCase() === code.toLowerCase());
+    if (setObj) selectSet(r, setObj);
+    else { r.querySelector('.set-search').value = code.toUpperCase(); r.querySelector('.set-search').dataset.code = code.toLowerCase(); }
+    r.querySelector('.pile-name').value = pileMap[code.toLowerCase()] || '';
+  }
+
+  const sExtraRows = document.getElementById('s-extra-rows');
+  sExtraRows.innerHTML = '';
+  const pinnedCodes = new Set(Object.values(pinnedSets).map(c => c.toLowerCase()));
+  for (const [code, pile] of Object.entries(pileMap)) {
+    if (pinnedCodes.has(code.toLowerCase())) continue;
+    addSettingsExtraRow();
+    const rows = sExtraRows.querySelectorAll('.extra-row');
+    const r = rows[rows.length - 1];
+    const setObj = allSets.find(s => s.code.toLowerCase() === code.toLowerCase());
+    if (setObj) selectSet(r, setObj);
+    else { r.querySelector('.set-search').value = code.toUpperCase(); r.querySelector('.set-search').dataset.code = code.toLowerCase(); }
+    r.querySelector('.pile-name').value = pile;
+  }
+
+  document.getElementById('s-ck-threshold').value = cfg.ck_threshold ?? 0.50;
+  document.getElementById('settings-modal').classList.add('open');
+}
+
+function closeSettings() {
+  document.getElementById('settings-modal').classList.remove('open');
+}
+
+async function saveSettings() {
+  const newPinnedSets = {};
+  const newPileMap = {};
+
+  document.querySelectorAll('#s-pin-rows .pin-row').forEach(row => {
+    const key = row.dataset.key;
+    const code = rowSetCode(row);
+    const pile = row.querySelector('.pile-name').value.trim();
+    if (code) {
+      newPinnedSets[key] = code;
+      newPileMap[code] = pile || `${code.toUpperCase()} Box`;
+    }
+  });
+  document.querySelectorAll('#s-extra-rows .extra-row').forEach(row => {
+    const code = rowSetCode(row);
+    const pile = row.querySelector('.pile-name').value.trim();
+    if (code) newPileMap[code] = pile || `${code.toUpperCase()} Box`;
+  });
+
+  const newThreshold = parseFloat(document.getElementById('s-ck-threshold').value) || 0.50;
+
+  if (currentSessionId) {
+    await fetch(`/api/session/${currentSessionId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pinned_sets: newPinnedSets, pile_map: newPileMap, ck_threshold: newThreshold }),
+    });
+  }
+
+  // Update sessionStorage so sorting page resumes with new config
+  const stored = sessionStorage.getItem('active_session');
+  if (stored) {
+    try {
+      const s = JSON.parse(stored);
+      s.pinnedSets = newPinnedSets;
+      s.pileMap = newPileMap;
+      s.ckThreshold = newThreshold;
+      sessionStorage.setItem('active_session', JSON.stringify(s));
+    } catch {}
+  }
+
+  closeSettings();
+  loadStats(); // refresh in case threshold changed display
+}
+</script>
+</body>
+</html>
